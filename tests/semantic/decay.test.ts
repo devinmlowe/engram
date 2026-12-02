@@ -225,7 +225,7 @@ describe("FSRS Decay Model", () => {
         lastAccessed: NOW,
       });
 
-      const score = computeRetrievalScore(1.0, memory, NOW);
+      const score = computeRetrievalScore(1.0, memory, NOW, 0);
       // score = 0.55 * 1.0 + 0.25 * 1.0 + 0.20 * 0.8
       // = 0.55 + 0.25 + 0.16 = 0.96
       expect(score).toBeCloseTo(0.96, 5);
