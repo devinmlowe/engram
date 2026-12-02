@@ -25,10 +25,25 @@
     }
   ],
   "distractors": [
-    { "id": "div-distractor-1", "content": "Canary release checks watch error budgets and latency dashboards." },
-    { "id": "div-distractor-2", "content": "The team lunch rotation happens every Thursday at noon." },
-    { "id": "div-distractor-3", "content": "Automated pipeline runners are provisioned from a shared container image." },
-    { "id": "div-distractor-4", "content": "Old shell scripts live in the tools directory and are rarely edited." },
-    { "id": "div-distractor-5", "content": "Latest status updates are posted to the project channel every morning." }
+    {
+      "id": "div-distractor-1",
+      "content": "Blue-green pipeline stages are gated by health probes."
+    },
+    {
+      "id": "div-distractor-2",
+      "content": "The team lunch rotation happens every Thursday at noon."
+    },
+    {
+      "id": "div-distractor-3",
+      "content": "Process moved from manual shell copying to an automated pipeline."
+    },
+    {
+      "id": "div-distractor-4",
+      "content": "Latest current updated status now posted to the project channel."
+    },
+    {
+      "id": "div-distractor-5",
+      "content": "Release process with canary checks and manual approvals."
+    }
   ]
 }

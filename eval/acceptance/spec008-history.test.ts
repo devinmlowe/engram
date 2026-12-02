@@ -44,9 +44,14 @@ describe("ENG-155 history", () => {
   // REQ-ENG-155.5
   it("REQ-ENG-155.5: gitHead returns null outside a repo", () => {
     const tmp = mkdtempSync(join(tmpdir(), "eng155-git-"));
+    const prev = process.env.GIT_CEILING_DIRECTORIES;
+    // tmpdir may itself sit inside a repo; stop git's upward search at tmpdir
+    process.env.GIT_CEILING_DIRECTORIES = tmpdir();
     try {
       expect(gitHead(tmp)).toBeNull();
     } finally {
+      if (prev === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+      else process.env.GIT_CEILING_DIRECTORIES = prev;
       rmSync(tmp, { recursive: true, force: true });
     }
   });
