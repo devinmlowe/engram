@@ -211,6 +211,7 @@ export async function searchSemantic(
     before,
     anniversary,
     dateBasis = "filed",
+    freshnessWeight,
   } = options;
 
   if (!query || query.trim().length === 0) {
@@ -288,7 +289,7 @@ export async function searchSemantic(
 
   // 6. Apply decay-aware re-scoring
   const scoredResults = memoriesWithScores.map(({ memory, rrfScore }) => {
-    const compositeScore = computeRetrievalScore(rrfScore, memory);
+    const compositeScore = computeRetrievalScore(rrfScore, memory, undefined, freshnessWeight);
     return { memory, score: compositeScore };
   });
 

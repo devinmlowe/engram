@@ -11,7 +11,9 @@
  *   retrievability(t) = 0.9 ^ (days_since_access / stability)
  *   corroboration     = min(1.0, 0.5 + 0.1 * access_count)
  *   confidence        = base_confidence * corroboration * retrievability
+ *   freshness         = 0.5 ^ (age_days / FRESHNESS_HALF_LIFE_DAYS)
  *   retrieval_score   = 0.55 * relevance + 0.25 * retrievability + 0.20 * importance
+ *                       + freshness_weight * freshness
  */
 
 import type { Memory } from "./types.js";
@@ -21,6 +23,8 @@ import {
   STABILITY_GROWTH_RATE,
   CONTRADICTION_PENALTY,
   PRUNE_THRESHOLD,
+  FRESHNESS_WEIGHT,
+  FRESHNESS_HALF_LIFE_DAYS,
 } from "./types.js";
 
 // ─── Core Decay Functions ───────────────────────────────────────
@@ -78,14 +82,29 @@ export function computeConfidence(
  * @param relevance - semantic similarity score [0, 1]
  * @param memory - the memory being scored
  * @param now - optional unix timestamp override
+ * @param freshnessWeight - weight of the freshness term; 0 reproduces the legacy score exactly
  */
 export function computeRetrievalScore(
   relevance: number,
   memory: Memory,
   now?: number,
+  freshnessWeight: number = FRESHNESS_WEIGHT,
 ): number {
   const retrievability = computeRetrievability(memory, now);
-  return 0.55 * relevance + 0.25 * retrievability + 0.20 * memory.importance;
+  const base = 0.55 * relevance + 0.25 * retrievability + 0.20 * memory.importance;
+  if (freshnessWeight === 0) return base;
+  return base + freshnessWeight * computeFreshness(memory, now);
+}
+
+/**
+ * Freshness in [0, 1]: 0.5 ^ (age_days / half-life), where age is measured
+ * from eventTs (falling back to createdAt). lastAccessed is deliberately
+ * ignored so access never makes a stale fact look fresh.
+ */
+export function computeFreshness(memory: Memory, now?: number): number {
+  const currentTime = now ?? Math.floor(Date.now() / 1000);
+  const ageDays = Math.max(0, (currentTime - (memory.eventTs ?? memory.createdAt)) / 86400);
+  return Math.pow(0.5, ageDays / FRESHNESS_HALF_LIFE_DAYS);
 }
 
 // ─── State Transitions ──────────────────────────────────────────

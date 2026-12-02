@@ -152,3 +152,9 @@ export const CONTRADICTION_PENALTY = 0.8;
 
 /** Confidence threshold below which a memory is eligible for pruning */
 export const PRUNE_THRESHOLD = 0.1;
+
+/** Weight of the freshness (recency) term in the composite retrieval score. 0 neutralizes it. */
+export const FRESHNESS_WEIGHT = 0.15;
+
+/** Half-life in days of the freshness term (computed from eventTs ?? createdAt). */
+export const FRESHNESS_HALF_LIFE_DAYS = 30;

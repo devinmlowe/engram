@@ -49,6 +49,8 @@ export interface SearchOptions {
   dateBasis?: DateBasis;
   /** Match rows whose basis timestamp falls on this month/day in any year. */
   anniversary?: Anniversary;
+  /** Semantic only: override the freshness weight in ranking (0 = legacy scoring). */
+  freshnessWeight?: number;
 }
 
 export type DateBasis = "filed" | "event";
