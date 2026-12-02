@@ -5,6 +5,7 @@ import {
   computeRetrievalScore,
   computeRetrievability,
   computeFreshness,
+  CONFLICT_WIN_BOOST,
 } from "../../src/semantic/decay.js";
 import { FRESHNESS_WEIGHT } from "../../src/semantic/types.js";
 import { createTestDb } from "../helpers.js";
@@ -98,5 +99,56 @@ describe("conflict-aware ranking", () => {
     t.db.exec("DROP TABLE conflicts");
     const order = await ids();
     expect(order.length).toBe(3);
+  });
+});
+
+describe("stronger conflict weighting (#183)", () => {
+  const old = (id: string): Memory => ({ ...mem(id, "x"), createdAt: NOW - 90 * 86400 });
+
+  it("REQ-ENG-183.1: no conflict status yields bit-identical freshness scores at custom weights", () => {
+    const m = mem("x", "y");
+    for (const w of [FRESHNESS_WEIGHT, 0.3]) {
+      const expected =
+        0.55 * 0.03 + 0.25 * computeRetrievability(m, NOW) + 0.2 * m.importance +
+        w * computeFreshness(m, NOW);
+      expect(computeRetrievalScore(0.03, m, NOW, w)).toBe(expected);
+    }
+  });
+
+  it("REQ-ENG-183.2: freshnessWeight 0 with no conflict status equals the legacy formula exactly", () => {
+    const m = mem("x", "y");
+    const legacy = 0.55 * 0.03 + 0.25 * computeRetrievability(m, NOW) + 0.2 * m.importance;
+    expect(computeRetrievalScore(0.03, m, NOW, 0)).toBe(legacy);
+  });
+
+  it("REQ-ENG-183.3: a stale-dated winner outranks a more-relevant fresh non-conflict memory", () => {
+    const winner = computeRetrievalScore(0.01, old("w"), NOW, undefined, { wins: 1, losses: 0 });
+    const other = computeRetrievalScore(0.033, mem("o", "y"), NOW);
+    expect(CONFLICT_WIN_BOOST).toBeGreaterThanOrEqual(0.4);
+    expect(winner).toBeGreaterThan(other);
+  });
+
+  it("REQ-ENG-183.4: an active conflict-loser ranks far below a comparable non-conflict memory", () => {
+    const loser = computeRetrievalScore(0.03, mem("l", "y"), NOW, undefined, { wins: 0, losses: 1 });
+    const other = computeRetrievalScore(0.03, mem("o", "y"), NOW);
+    expect(other - loser).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("REQ-ENG-183.5: searchSemantic ranks an old survivor above a fresher, more relevant distractor", async () => {
+    insertMemory(t.db, { ...mem("a-distractor", "deploy target staging cluster"), createdAt: NOW }, vec(7));
+    insertMemory(
+      t.db,
+      { ...mem("b-survivor", "deploy target is staging"), createdAt: NOW - 90 * 86400 },
+      vec(8),
+    );
+    insertMemory(
+      t.db,
+      { ...mem("c-loser", "deploy target is production"), createdAt: NOW - 90 * 86400 },
+      vec(9),
+    );
+    addConflict("b-survivor", "c-loser");
+    const order = await ids();
+    expect(order[0]).toBe("b-survivor");
+    expect(order.indexOf("c-loser")).toBe(order.length - 1);
   });
 });

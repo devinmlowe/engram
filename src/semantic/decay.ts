@@ -75,9 +75,9 @@ export function computeConfidence(
 }
 
 /** Score boost for a memory that survived a conflict (winner only). */
-export const CONFLICT_WIN_BOOST = 0.1;
+export const CONFLICT_WIN_BOOST = 0.4;
 /** Score penalty for a memory recorded as a conflict loser (loser only). */
-export const CONFLICT_LOSS_PENALTY = 0.2;
+export const CONFLICT_LOSS_PENALTY = 1.0;
 
 /**
  * Compute a unified retrieval score combining semantic relevance,
