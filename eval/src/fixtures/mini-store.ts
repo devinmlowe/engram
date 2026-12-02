@@ -43,6 +43,8 @@ export interface MiniStoreSeed {
   conflictPairs: ConflictPairSeed[];
   changes: ChangeSeed[];
   suppressions: SuppressionSeed[];
+  /** Optional extra active memories (ranking noise). */
+  distractors?: Array<{ id: string; content: string }>;
 }
 
 export interface MiniStore {
@@ -95,6 +97,7 @@ export async function buildMiniStore(
       allContent.push(pair.surviving.content, pair.stale.content);
     }
     for (const sup of seed.suppressions) allContent.push(sup.content);
+    for (const d of seed.distractors ?? []) allContent.push(d.content);
     const embeddings = await Promise.all(allContent.map(embedDocument));
     const byContent = new Map(allContent.map((c, i) => [c, embeddings[i]]));
 
@@ -116,6 +119,10 @@ export async function buildMiniStore(
         resolution: pair.conflict.resolution ?? "update",
         createdAt: Math.floor(Date.now() / 1000),
       });
+    }
+
+    for (const d of seed.distractors ?? []) {
+      insertMemory(db, toMemory(d), byContent.get(d.content)!);
     }
 
     for (const sup of seed.suppressions) {

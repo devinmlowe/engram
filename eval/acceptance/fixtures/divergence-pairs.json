@@ -1,0 +1,34 @@
+{
+  "provenance": "crafted synthetic fixture for ENG-155; contains no real memory text",
+  "pairs": [
+    {
+      "conflict": {
+        "id": "div-conflict-1",
+        "resolution": "update",
+        "description": "Release process moved from manual shell copying to an automated pipeline with canary checks"
+      },
+      "surviving": {
+        "id": "div-surviving-1",
+        "type": "fact",
+        "content": "Releases ship through a blue-green pipeline gated by canary health probes.",
+        "is_active": true,
+        "created_at": 1772208100
+      },
+      "stale": {
+        "id": "div-stale-1",
+        "type": "fact",
+        "content": "Releases ship by copying build artifacts to the server with a shell script.",
+        "is_active": false,
+        "superseded_by": "div-surviving-1",
+        "created_at": 1772208000
+      }
+    }
+  ],
+  "distractors": [
+    { "id": "div-distractor-1", "content": "Canary release checks watch error budgets and latency dashboards." },
+    { "id": "div-distractor-2", "content": "The team lunch rotation happens every Thursday at noon." },
+    { "id": "div-distractor-3", "content": "Automated pipeline runners are provisioned from a shared container image." },
+    { "id": "div-distractor-4", "content": "Old shell scripts live in the tools directory and are rarely edited." },
+    { "id": "div-distractor-5", "content": "Latest status updates are posted to the project channel every morning." }
+  ]
+}

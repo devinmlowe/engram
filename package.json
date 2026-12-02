@@ -44,7 +44,8 @@
     "dream": "tsx src/interfaces/cli/index.ts dream",
     "migrate": "tsx src/interfaces/cli/index.ts migrate",
     "lint": "tsc --noEmit",
-    "eval": "tsx eval/src/cli.ts"
+    "eval": "tsx eval/src/cli.ts",
+    "eval:drift": "tsx eval/src/cli.ts --drift"
   },
   "keywords": [
     "claude-code",

@@ -3,7 +3,11 @@
  *
  *   npm run eval            → hermetic run on the seeded mini-DB → eval/report.{json,md}
  *   npm run eval -- --live  → read-only smoke against the real store
- *   flags: --db <path> (override store path), --out <dir> (report dir), --live
+ *   npm run eval -- --drift → render per-metric drift from eval/history/runs.jsonl (no run, no append)
+ *   flags: --db <path> (override store path), --out <dir> (report dir), --live,
+ *          --history <file> (default eval/history/runs.jsonl; with --out, <out>/history/runs.jsonl)
+ *
+ * Every run appends exactly one aggregate-metrics line to the history file.
  *
  * Exit 0 on success, nonzero on harness failure.
  */
@@ -21,7 +25,8 @@ import { buildMiniStore, cleanupMiniStore } from "./fixtures/mini-store.js";
 import { runConflictSuite, conflictSlice } from "./suites/conflicts.js";
 import { runTemporalSuite } from "./suites/temporal.js";
 import { runRedactionSuite } from "./suites/redaction.js";
-import { buildReport, renderMarkdown, type EvalRun } from "./report.js";
+import { buildReport, renderMarkdown, renderDrift, toHistoryRecord, type EvalRun } from "./report.js";
+import { appendHistory, gitHead, readHistory } from "./history.js";
 
 const evalRoot = resolve(join(fileURLToPath(import.meta.url), "..", ".."));
 
@@ -29,16 +34,20 @@ interface Args {
   db?: string;
   live: boolean;
   out?: string;
+  drift: boolean;
+  history?: string;
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { live: false };
+  const args: Args = { live: false, drift: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--db") args.db = argv[++i];
     else if (argv[i] === "--live") args.live = true;
+    else if (argv[i] === "--drift") args.drift = true;
+    else if (argv[i] === "--history") args.history = argv[++i];
     else if (argv[i] === "--out") args.out = argv[++i];
     else if (argv[i] === "--help" || argv[i] === "-h") {
-      console.log("usage: npm run eval [-- --db <path>] [--live] [--out <dir>]");
+      console.log("usage: npm run eval [-- --db <path>] [--live] [--out <dir>] [--drift] [--history <file>]");
       process.exit(0);
     }
   }
@@ -52,11 +61,16 @@ async function runHermetic(): Promise<EvalRun> {
   try {
     // Seed the hermetic store from the captured real conflict pair fixture
     // (redacted, cited) — the same fixture the acceptance suite uses.
+    const divergence = JSON.parse(
+      readFileSync(join(evalRoot, "acceptance", "fixtures", "divergence-pairs.json"), "utf8"),
+    );
     const captured = JSON.parse(
       readFileSync(join(evalRoot, "acceptance", "fixtures", "captured-conflict-pair.json"), "utf8"),
     );
     const mini = await buildMiniStore(dir, {
+      distractors: divergence.distractors,
       conflictPairs: [
+        ...divergence.pairs,
         {
           conflict: captured.conflict,
           surviving: captured.surviving,
@@ -87,7 +101,7 @@ async function runHermetic(): Promise<EvalRun> {
       conflicts,
       temporal,
       redaction,
-      slice: conflictSlice(conflicts as never),
+      slice: conflictSlice(conflicts),
       startedAt: new Date().toISOString(),
       durationMs: Date.now() - started,
     };
@@ -117,7 +131,7 @@ async function runLive(dbFlag?: string): Promise<EvalRun> {
       conflicts,
       temporal,
       redaction,
-      slice: conflictSlice(conflicts as never),
+      slice: conflictSlice(conflicts),
       startedAt: new Date().toISOString(),
       durationMs: Date.now() - started,
     };
@@ -129,6 +143,15 @@ async function runLive(dbFlag?: string): Promise<EvalRun> {
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const args = parseArgs(argv);
   try {
+    const historyFile = args.history
+      ? resolve(args.history)
+      : args.out
+        ? join(resolve(args.out), "history", "runs.jsonl")
+        : join(evalRoot, "history", "runs.jsonl");
+    if (args.drift) {
+      console.log(renderDrift(readHistory(historyFile)));
+      return 0;
+    }
     // Fail fast on an unusable explicit store, whatever the run mode.
     if (args.db) assertUsableStore(resolveStorePath({ dbFlag: args.db }));
     const run = args.live ? await runLive(args.db) : await runHermetic();
@@ -137,6 +160,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
     writeFileSync(join(outDir, "report.md"), renderMarkdown(report));
+    appendHistory(historyFile, toHistoryRecord(report, gitHead(evalRoot)));
     const v = report.conflictVerdict;
     console.log(
       `eval: mode=${run.mode} conflicts n=${run.conflicts.n} ` +
