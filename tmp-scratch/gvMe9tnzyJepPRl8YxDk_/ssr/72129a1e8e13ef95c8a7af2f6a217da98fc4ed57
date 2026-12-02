@@ -1,0 +1,84 @@
+__vite_ssr_exportName__("UNKNOWN_ACTOR", () => { try { return UNKNOWN_ACTOR } catch {} });
+__vite_ssr_exportName__("registerHistoryFunctions", () => { try { return registerHistoryFunctions } catch {} });
+__vite_ssr_exportName__("withHistoryActor", () => { try { return withHistoryActor } catch {} });
+__vite_ssr_exportName__("listMemoryHistory", () => { try { return listMemoryHistory } catch {} });
+const __vite_ssr_import_0__ = await __vite_ssr_import__("node:crypto", {"importedNames":["createHash"]});
+/**
+* memory_history — the append-only trigger-based audit trail over `memories`
+* (docs/memory-history.md, SPEC-001…012).
+*
+* This module owns the per-connection plumbing the triggers need:
+*
+* - `engram_sha256(text)` — sha256 hex of the UTF-8 bytes of a content value,
+*   called from inside the capture triggers. NULL in ⇒ NULL out, which is
+*   what pins the absent-content convention (an absent side is NULL in both
+*   the content and the hash column, never '' and never a digest of '').
+* - `engram_actor()` — the connection-scoped actor currently bracketed by
+*   `withHistoryActor`, or the sentinel `unknown` when no app-path context
+*   exists (dream prune, import, raw statements). Triggers cannot see app
+*   state, so this custom function is the only channel; it never fabricates
+*   an actor — an unstamped write records the sentinel, not a guessed name,
+*   and an actor never leaks past the bracket that set it.
+*
+* Retention of the trail itself is indefinite (see the migration's doc
+* comment in schema.ts); this file holds no purge or TTL path.
+*/
+
+/** Connection-scoped actor context (custom functions are per-connection). */
+const actorByDb = new WeakMap();
+/** Sentinel stamped when no app-path actor context is bracketed. */
+const UNKNOWN_ACTOR = "unknown";
+/**
+* Register the trigger-support custom functions on one connection. Called
+* from `initDatabase` on every open, before any statement can fire a
+* trigger. Idempotent on the connection (a re-register replaces).
+*/
+function registerHistoryFunctions(db) {
+	db.function("engram_sha256", (content) => {
+		if (content === null) return null;
+		return (0,__vite_ssr_import_0__.createHash)("sha256").update(content, "utf8").digest("hex");
+	});
+	db.function("engram_actor", () => actorByDb.get(db) ?? UNKNOWN_ACTOR);
+};
+/**
+* Bracket a write with an actor context: the triggers on `memories` read
+* `engram_actor()` inside the same transaction `fn` runs, and the context is
+* always cleared afterwards — even on throw — so a later context-free write
+* on the same connection stamps the sentinel, never the previous actor.
+*/
+function withHistoryActor(db, actor, fn) {
+	actorByDb.set(db, actor);
+	try {
+		return fn();
+	} finally {
+		actorByDb.delete(db);
+	}
+};
+const SELECT_ROWS = `
+  SELECT id,
+         memory_id      AS memoryId,
+         mechanism,
+         before_content AS beforeContent,
+         after_content  AS afterContent,
+         before_hash    AS beforeHash,
+         after_hash     AS afterHash,
+         actor,
+         at
+  FROM memory_history`;
+/**
+* Read the trail in export order (id ascending). `opts.sinceId` is an
+* EXCLUSIVE cursor — only rows with id strictly greater are returned — so a
+* paging exporter passes the last id it consumed and nothing is sent twice.
+* Omitted/0 means from the beginning; a cursor at or beyond the last row
+* yields an empty slice.
+*/
+function listMemoryHistory(db, opts = {}) {
+	if (opts.sinceId && opts.sinceId > 0) {
+		return db.prepare(`${SELECT_ROWS} WHERE id > ? ORDER BY id ASC`).all(opts.sinceId);
+	};
+	return db.prepare(`${SELECT_ROWS} ORDER BY id ASC`).all();
+}
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUEsQ0FBQTs7OztBQXFCQTs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7QUFJQSxNQUFNLFlBQVksSUFBSSxRQUFtQzs7QUFHbEQsTUFBTSxnQkFBZ0I7Ozs7OztBQU90QixTQUFTLHlCQUF5QixJQUE2QjtDQUNwRSxHQUFHLFNBQVMsa0JBQWtCLFlBQTBDO0VBQ3RFLElBQUksWUFBWSxNQUFNLE9BQU87RUFDN0IsT0FBTyxxQ0FBVyxRQUFRLENBQUMsQ0FBQyxPQUFPLFNBQVMsTUFBTSxDQUFDLENBQUMsT0FBTyxLQUFLO0NBQ2xFLENBQUM7Q0FDRCxHQUFHLFNBQVMsc0JBQThCLFVBQVUsSUFBSSxFQUFFLEtBQUssYUFBYTtBQUM5RTs7Ozs7OztBQVFPLFNBQVMsaUJBQ2QsSUFDQSxPQUNBLElBQ0c7Q0FDSCxVQUFVLElBQUksSUFBSSxLQUFLO0NBQ3ZCLElBQUk7RUFDRixPQUFPLEdBQUc7Q0FDWixVQUFVO0VBQ1IsVUFBVSxPQUFPLEVBQUU7Q0FDckI7QUFDRjtBQWVBLE1BQU0sY0FBYzs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBbUJiLFNBQVMsa0JBQ2QsSUFDQSxPQUE2QixDQUFDLEdBQ1Y7Q0FDcEIsSUFBSSxLQUFLLFdBQVcsS0FBSyxVQUFVLEdBQUc7RUFDcEMsT0FBTyxHQUNKLFFBQVEsR0FBRyxZQUFZLDhCQUE4QixDQUFDLENBQ3RELElBQUksS0FBSyxPQUFPO0NBQ3JCO0NBQ0EsT0FBTyxHQUFHLFFBQVEsR0FBRyxZQUFZLGlCQUFpQixDQUFDLENBQUMsSUFBSTtBQUMxRCIsIm5hbWVzIjpbXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsiaGlzdG9yeS50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKipcbiAqIG1lbW9yeV9oaXN0b3J5IOKAlCB0aGUgYXBwZW5kLW9ubHkgdHJpZ2dlci1iYXNlZCBhdWRpdCB0cmFpbCBvdmVyIGBtZW1vcmllc2BcbiAqIChkb2NzL21lbW9yeS1oaXN0b3J5Lm1kLCBTUEVDLTAwMeKApjAxMikuXG4gKlxuICogVGhpcyBtb2R1bGUgb3ducyB0aGUgcGVyLWNvbm5lY3Rpb24gcGx1bWJpbmcgdGhlIHRyaWdnZXJzIG5lZWQ6XG4gKlxuICogLSBgZW5ncmFtX3NoYTI1Nih0ZXh0KWAg4oCUIHNoYTI1NiBoZXggb2YgdGhlIFVURi04IGJ5dGVzIG9mIGEgY29udGVudCB2YWx1ZSxcbiAqICAgY2FsbGVkIGZyb20gaW5zaWRlIHRoZSBjYXB0dXJlIHRyaWdnZXJzLiBOVUxMIGluIOKHkiBOVUxMIG91dCwgd2hpY2ggaXNcbiAqICAgd2hhdCBwaW5zIHRoZSBhYnNlbnQtY29udGVudCBjb252ZW50aW9uIChhbiBhYnNlbnQgc2lkZSBpcyBOVUxMIGluIGJvdGhcbiAqICAgdGhlIGNvbnRlbnQgYW5kIHRoZSBoYXNoIGNvbHVtbiwgbmV2ZXIgJycgYW5kIG5ldmVyIGEgZGlnZXN0IG9mICcnKS5cbiAqIC0gYGVuZ3JhbV9hY3RvcigpYCDigJQgdGhlIGNvbm5lY3Rpb24tc2NvcGVkIGFjdG9yIGN1cnJlbnRseSBicmFja2V0ZWQgYnlcbiAqICAgYHdpdGhIaXN0b3J5QWN0b3JgLCBvciB0aGUgc2VudGluZWwgYHVua25vd25gIHdoZW4gbm8gYXBwLXBhdGggY29udGV4dFxuICogICBleGlzdHMgKGRyZWFtIHBydW5lLCBpbXBvcnQsIHJhdyBzdGF0ZW1lbnRzKS4gVHJpZ2dlcnMgY2Fubm90IHNlZSBhcHBcbiAqICAgc3RhdGUsIHNvIHRoaXMgY3VzdG9tIGZ1bmN0aW9uIGlzIHRoZSBvbmx5IGNoYW5uZWw7IGl0IG5ldmVyIGZhYnJpY2F0ZXNcbiAqICAgYW4gYWN0b3Ig4oCUIGFuIHVuc3RhbXBlZCB3cml0ZSByZWNvcmRzIHRoZSBzZW50aW5lbCwgbm90IGEgZ3Vlc3NlZCBuYW1lLFxuICogICBhbmQgYW4gYWN0b3IgbmV2ZXIgbGVha3MgcGFzdCB0aGUgYnJhY2tldCB0aGF0IHNldCBpdC5cbiAqXG4gKiBSZXRlbnRpb24gb2YgdGhlIHRyYWlsIGl0c2VsZiBpcyBpbmRlZmluaXRlIChzZWUgdGhlIG1pZ3JhdGlvbidzIGRvY1xuICogY29tbWVudCBpbiBzY2hlbWEudHMpOyB0aGlzIGZpbGUgaG9sZHMgbm8gcHVyZ2Ugb3IgVFRMIHBhdGguXG4gKi9cblxuaW1wb3J0IHsgY3JlYXRlSGFzaCB9IGZyb20gXCJub2RlOmNyeXB0b1wiO1xuaW1wb3J0IHR5cGUgRGF0YWJhc2UgZnJvbSBcImJldHRlci1zcWxpdGUzXCI7XG5cbi8qKiBDb25uZWN0aW9uLXNjb3BlZCBhY3RvciBjb250ZXh0IChjdXN0b20gZnVuY3Rpb25zIGFyZSBwZXItY29ubmVjdGlvbikuICovXG5jb25zdCBhY3RvckJ5RGIgPSBuZXcgV2Vha01hcDxEYXRhYmFzZS5EYXRhYmFzZSwgc3RyaW5nPigpO1xuXG4vKiogU2VudGluZWwgc3RhbXBlZCB3aGVuIG5vIGFwcC1wYXRoIGFjdG9yIGNvbnRleHQgaXMgYnJhY2tldGVkLiAqL1xuZXhwb3J0IGNvbnN0IFVOS05PV05fQUNUT1IgPSBcInVua25vd25cIjtcblxuLyoqXG4gKiBSZWdpc3RlciB0aGUgdHJpZ2dlci1zdXBwb3J0IGN1c3RvbSBmdW5jdGlvbnMgb24gb25lIGNvbm5lY3Rpb24uIENhbGxlZFxuICogZnJvbSBgaW5pdERhdGFiYXNlYCBvbiBldmVyeSBvcGVuLCBiZWZvcmUgYW55IHN0YXRlbWVudCBjYW4gZmlyZSBhXG4gKiB0cmlnZ2VyLiBJZGVtcG90ZW50IG9uIHRoZSBjb25uZWN0aW9uIChhIHJlLXJlZ2lzdGVyIHJlcGxhY2VzKS5cbiAqL1xuZXhwb3J0IGZ1bmN0aW9uIHJlZ2lzdGVySGlzdG9yeUZ1bmN0aW9ucyhkYjogRGF0YWJhc2UuRGF0YWJhc2UpOiB2b2lkIHtcbiAgZGIuZnVuY3Rpb24oXCJlbmdyYW1fc2hhMjU2XCIsIChjb250ZW50OiBzdHJpbmcgfCBudWxsKTogc3RyaW5nIHwgbnVsbCA9PiB7XG4gICAgaWYgKGNvbnRlbnQgPT09IG51bGwpIHJldHVybiBudWxsO1xuICAgIHJldHVybiBjcmVhdGVIYXNoKFwic2hhMjU2XCIpLnVwZGF0ZShjb250ZW50LCBcInV0ZjhcIikuZGlnZXN0KFwiaGV4XCIpO1xuICB9KTtcbiAgZGIuZnVuY3Rpb24oXCJlbmdyYW1fYWN0b3JcIiwgKCk6IHN0cmluZyA9PiBhY3RvckJ5RGIuZ2V0KGRiKSA/PyBVTktOT1dOX0FDVE9SKTtcbn1cblxuLyoqXG4gKiBCcmFja2V0IGEgd3JpdGUgd2l0aCBhbiBhY3RvciBjb250ZXh0OiB0aGUgdHJpZ2dlcnMgb24gYG1lbW9yaWVzYCByZWFkXG4gKiBgZW5ncmFtX2FjdG9yKClgIGluc2lkZSB0aGUgc2FtZSB0cmFuc2FjdGlvbiBgZm5gIHJ1bnMsIGFuZCB0aGUgY29udGV4dCBpc1xuICogYWx3YXlzIGNsZWFyZWQgYWZ0ZXJ3YXJkcyDigJQgZXZlbiBvbiB0aHJvdyDigJQgc28gYSBsYXRlciBjb250ZXh0LWZyZWUgd3JpdGVcbiAqIG9uIHRoZSBzYW1lIGNvbm5lY3Rpb24gc3RhbXBzIHRoZSBzZW50aW5lbCwgbmV2ZXIgdGhlIHByZXZpb3VzIGFjdG9yLlxuICovXG5leHBvcnQgZnVuY3Rpb24gd2l0aEhpc3RvcnlBY3RvcjxUPihcbiAgZGI6IERhdGFiYXNlLkRhdGFiYXNlLFxuICBhY3Rvcjogc3RyaW5nLFxuICBmbjogKCkgPT4gVCxcbik6IFQge1xuICBhY3RvckJ5RGIuc2V0KGRiLCBhY3Rvcik7XG4gIHRyeSB7XG4gICAgcmV0dXJuIGZuKCk7XG4gIH0gZmluYWxseSB7XG4gICAgYWN0b3JCeURiLmRlbGV0ZShkYik7XG4gIH1cbn1cblxuLyoqIE9uZSByb3cgb2YgdGhlIHRyYWlsLCBhcyB0aGUgY29yZSByZWFkIEFQSSBwcm9qZWN0cyBpdC4gKi9cbmV4cG9ydCBpbnRlcmZhY2UgTWVtb3J5SGlzdG9yeVJvdyB7XG4gIGlkOiBudW1iZXI7XG4gIG1lbW9yeUlkOiBzdHJpbmc7XG4gIG1lY2hhbmlzbTogc3RyaW5nO1xuICBiZWZvcmVDb250ZW50OiBzdHJpbmcgfCBudWxsO1xuICBhZnRlckNvbnRlbnQ6IHN0cmluZyB8IG51bGw7XG4gIGJlZm9yZUhhc2g6IHN0cmluZyB8IG51bGw7XG4gIGFmdGVySGFzaDogc3RyaW5nIHwgbnVsbDtcbiAgYWN0b3I6IHN0cmluZyB8IG51bGw7XG4gIGF0OiBudW1iZXI7XG59XG5cbmNvbnN0IFNFTEVDVF9ST1dTID0gYFxuICBTRUxFQ1QgaWQsXG4gICAgICAgICBtZW1vcnlfaWQgICAgICBBUyBtZW1vcnlJZCxcbiAgICAgICAgIG1lY2hhbmlzbSxcbiAgICAgICAgIGJlZm9yZV9jb250ZW50IEFTIGJlZm9yZUNvbnRlbnQsXG4gICAgICAgICBhZnRlcl9jb250ZW50ICBBUyBhZnRlckNvbnRlbnQsXG4gICAgICAgICBiZWZvcmVfaGFzaCAgICBBUyBiZWZvcmVIYXNoLFxuICAgICAgICAgYWZ0ZXJfaGFzaCAgICAgQVMgYWZ0ZXJIYXNoLFxuICAgICAgICAgYWN0b3IsXG4gICAgICAgICBhdFxuICBGUk9NIG1lbW9yeV9oaXN0b3J5YDtcblxuLyoqXG4gKiBSZWFkIHRoZSB0cmFpbCBpbiBleHBvcnQgb3JkZXIgKGlkIGFzY2VuZGluZykuIGBvcHRzLnNpbmNlSWRgIGlzIGFuXG4gKiBFWENMVVNJVkUgY3Vyc29yIOKAlCBvbmx5IHJvd3Mgd2l0aCBpZCBzdHJpY3RseSBncmVhdGVyIGFyZSByZXR1cm5lZCDigJQgc28gYVxuICogcGFnaW5nIGV4cG9ydGVyIHBhc3NlcyB0aGUgbGFzdCBpZCBpdCBjb25zdW1lZCBhbmQgbm90aGluZyBpcyBzZW50IHR3aWNlLlxuICogT21pdHRlZC8wIG1lYW5zIGZyb20gdGhlIGJlZ2lubmluZzsgYSBjdXJzb3IgYXQgb3IgYmV5b25kIHRoZSBsYXN0IHJvd1xuICogeWllbGRzIGFuIGVtcHR5IHNsaWNlLlxuICovXG5leHBvcnQgZnVuY3Rpb24gbGlzdE1lbW9yeUhpc3RvcnkoXG4gIGRiOiBEYXRhYmFzZS5EYXRhYmFzZSxcbiAgb3B0czogeyBzaW5jZUlkPzogbnVtYmVyIH0gPSB7fSxcbik6IE1lbW9yeUhpc3RvcnlSb3dbXSB7XG4gIGlmIChvcHRzLnNpbmNlSWQgJiYgb3B0cy5zaW5jZUlkID4gMCkge1xuICAgIHJldHVybiBkYlxuICAgICAgLnByZXBhcmUoYCR7U0VMRUNUX1JPV1N9IFdIRVJFIGlkID4gPyBPUkRFUiBCWSBpZCBBU0NgKVxuICAgICAgLmFsbChvcHRzLnNpbmNlSWQpIGFzIE1lbW9yeUhpc3RvcnlSb3dbXTtcbiAgfVxuICByZXR1cm4gZGIucHJlcGFyZShgJHtTRUxFQ1RfUk9XU30gT1JERVIgQlkgaWQgQVNDYCkuYWxsKCkgYXMgTWVtb3J5SGlzdG9yeVJvd1tdO1xufVxuIl0sImZpbGUiOiIvc3JjL19jb3JlL2RiL2hpc3RvcnkudHMifQ==
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjQiLCJkeW5hbWljRGVwcyI6IjUiLCJzdGF0aWNNb2NrcyI6bnVsbH0sIi9Vc2Vycy9kZXZpbm1sb3dlL2ZhY3RvcnkvbG9jYWwtZmFjdG9yeS9kYXRhL3dvcmt0cmVlcy9FTkctMTU1L3NyYy9fY29yZS9kYi9oaXN0b3J5LnRzIiwiL3NyYy9fY29yZS9kYi9oaXN0b3J5LnRzIixbXSxbIjYiXSxbXSwibm9kZTpjcnlwdG8iXQ==

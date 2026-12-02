@@ -1,0 +1,25 @@
+__vite_ssr_exportName__("buildUpdate", () => { try { return buildUpdate } catch {} });
+/**
+* Dynamic `UPDATE … SET` fragments for partial updates.
+*/
+/**
+* `SET` assignments and bound values for every column whose value is not
+* `undefined` (a `null` binds SQL NULL), in the object's key order.
+*/
+function buildUpdate(columns) {
+	const set = [];
+	const values = [];
+	for (const [column, value] of Object.entries(columns)) {
+		if (value === undefined) continue;
+		set.push(`${column} = ?`);
+		values.push(value);
+	};
+	return {
+		set,
+		values
+	};
+}
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUEsQ0FBQTs7Ozs7Ozs7QUFRTyxTQUFTLFlBQVksU0FBd0U7Q0FDbEcsTUFBTSxNQUFnQixDQUFDO0NBQ3ZCLE1BQU0sU0FBb0IsQ0FBQztDQUMzQixLQUFLLE1BQU0sQ0FBQyxRQUFRLFVBQVUsT0FBTyxRQUFRLE9BQU8sR0FBRztFQUNyRCxJQUFJLFVBQVUsV0FBVztFQUN6QixJQUFJLEtBQUssR0FBRyxPQUFPLEtBQUs7RUFDeEIsT0FBTyxLQUFLLEtBQUs7Q0FDbkI7Q0FDQSxPQUFPO0VBQUU7RUFBSztDQUFPO0FBQ3ZCIiwibmFtZXMiOltdLCJpZ25vcmVMaXN0IjpbXSwic291cmNlcyI6WyJ1cGRhdGUudHMiXSwic291cmNlc0NvbnRlbnQiOlsiLyoqXG4gKiBEeW5hbWljIGBVUERBVEUg4oCmIFNFVGAgZnJhZ21lbnRzIGZvciBwYXJ0aWFsIHVwZGF0ZXMuXG4gKi9cblxuLyoqXG4gKiBgU0VUYCBhc3NpZ25tZW50cyBhbmQgYm91bmQgdmFsdWVzIGZvciBldmVyeSBjb2x1bW4gd2hvc2UgdmFsdWUgaXMgbm90XG4gKiBgdW5kZWZpbmVkYCAoYSBgbnVsbGAgYmluZHMgU1FMIE5VTEwpLCBpbiB0aGUgb2JqZWN0J3Mga2V5IG9yZGVyLlxuICovXG5leHBvcnQgZnVuY3Rpb24gYnVpbGRVcGRhdGUoY29sdW1uczogUmVjb3JkPHN0cmluZywgdW5rbm93bj4pOiB7IHNldDogc3RyaW5nW107IHZhbHVlczogdW5rbm93bltdIH0ge1xuICBjb25zdCBzZXQ6IHN0cmluZ1tdID0gW107XG4gIGNvbnN0IHZhbHVlczogdW5rbm93bltdID0gW107XG4gIGZvciAoY29uc3QgW2NvbHVtbiwgdmFsdWVdIG9mIE9iamVjdC5lbnRyaWVzKGNvbHVtbnMpKSB7XG4gICAgaWYgKHZhbHVlID09PSB1bmRlZmluZWQpIGNvbnRpbnVlO1xuICAgIHNldC5wdXNoKGAke2NvbHVtbn0gPSA/YCk7XG4gICAgdmFsdWVzLnB1c2godmFsdWUpO1xuICB9XG4gIHJldHVybiB7IHNldCwgdmFsdWVzIH07XG59XG4iXSwiZmlsZSI6Ii9zcmMvX2NvcmUvZGIvdXBkYXRlLnRzIn0=
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjQiLCJkeW5hbWljRGVwcyI6IjUiLCJzdGF0aWNNb2NrcyI6bnVsbH0sIi9Vc2Vycy9kZXZpbm1sb3dlL2ZhY3RvcnkvbG9jYWwtZmFjdG9yeS9kYXRhL3dvcmt0cmVlcy9FTkctMTU1L3NyYy9fY29yZS9kYi91cGRhdGUudHMiLCIvc3JjL19jb3JlL2RiL3VwZGF0ZS50cyIsW10sW10sW11d

@@ -1,0 +1,139 @@
+__vite_ssr_exportName__("computeRetrievability", () => { try { return computeRetrievability } catch {} });
+__vite_ssr_exportName__("computeConfidence", () => { try { return computeConfidence } catch {} });
+__vite_ssr_exportName__("computeRetrievalScore", () => { try { return computeRetrievalScore } catch {} });
+__vite_ssr_exportName__("onSuccessfulAccess", () => { try { return onSuccessfulAccess } catch {} });
+__vite_ssr_exportName__("onContradiction", () => { try { return onContradiction } catch {} });
+__vite_ssr_exportName__("isPruneEligible", () => { try { return isPruneEligible } catch {} });
+__vite_ssr_exportName__("getMemoryHealth", () => { try { return getMemoryHealth } catch {} });
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/src/semantic/types.ts", {"importedNames":["INITIAL_STABILITY","STABILITY_GROWTH_RATE","CONTRADICTION_PENALTY","PRUNE_THRESHOLD"]});
+
+// ─── Core Decay Functions ───────────────────────────────────────
+/**
+* Compute the current retrievability of a memory.
+*
+* Uses the FSRS power-law decay formula:
+*   R(t) = 0.9 ^ (days_since_last_access / stability)
+*
+* If the memory has never been accessed, days since creation is used.
+* Returns a value in [0, 1] where 1 means perfectly retrievable.
+*/
+function computeRetrievability(memory, now) {
+	const currentTime = now ?? Math.floor(Date.now() / 1e3);
+	const lastAccess = memory.lastAccessed ?? memory.createdAt;
+	const daysSinceAccess = (currentTime - lastAccess) / 86400;
+	if (daysSinceAccess <= 0) return 1;
+	const stability = getEffectiveStability(memory);
+	return Math.pow(.9, daysSinceAccess / stability);
+};
+/**
+* Compute the composite confidence score for a memory.
+*
+*   confidence = base_confidence * corroboration_factor * retrievability
+*
+* Where:
+*   corroboration_factor = min(1.0, 0.5 + 0.1 * access_count)
+*
+* This models the idea that memories accessed more often are more
+* corroborated (independently confirmed), while memories that haven't
+* been accessed recently are less reliable.
+*/
+function computeConfidence(memory, now) {
+	const retrievability = computeRetrievability(memory, now);
+	const corroboration = computeCorroborationFactor(memory.accessCount);
+	return memory.confidence * corroboration * retrievability;
+};
+/**
+* Compute a unified retrieval score combining semantic relevance,
+* temporal retrievability, and importance.
+*
+*   score = 0.55 * relevance + 0.25 * retrievability + 0.20 * importance
+*
+* @param relevance - semantic similarity score [0, 1]
+* @param memory - the memory being scored
+* @param now - optional unix timestamp override
+*/
+function computeRetrievalScore(relevance, memory, now) {
+	const retrievability = computeRetrievability(memory, now);
+	return .55 * relevance + .25 * retrievability + .2 * memory.importance;
+};
+// ─── State Transitions ──────────────────────────────────────────
+/**
+* Compute new stability and importance after a successful access.
+*
+* The FSRS insight: harder retrievals (low R) produce more stability growth.
+*   new_stability = stability * (1 + STABILITY_GROWTH_RATE * (1 - R))
+*   new_importance = min(1.0, importance + 0.02)
+*
+* Returns the new stability and importance values (caller persists them).
+*/
+function onSuccessfulAccess(memory, now) {
+	const R = computeRetrievability(memory, now);
+	const currentStability = getEffectiveStability(memory);
+	const newStability = currentStability * (1 + __vite_ssr_import_0__.STABILITY_GROWTH_RATE * (1 - R));
+	const newImportance = Math.min(1, memory.importance + .02);
+	return {
+		stability: newStability,
+		importance: newImportance
+	};
+};
+/**
+* Compute new stability after a contradiction is detected.
+*
+*   new_stability = stability * CONTRADICTION_PENALTY (0.8)
+*
+* This reduces the memory's perceived reliability, making it decay faster.
+*/
+function onContradiction(memory) {
+	const currentStability = getEffectiveStability(memory);
+	return { stability: currentStability * __vite_ssr_import_0__.CONTRADICTION_PENALTY };
+};
+// ─── Pruning & Health ───────────────────────────────────────────
+/**
+* Determine if a memory is eligible for pruning.
+*
+* A memory is prune-eligible when its composite confidence
+* drops below PRUNE_THRESHOLD (0.1).
+*/
+function isPruneEligible(memory, now) {
+	return computeConfidence(memory, now) < __vite_ssr_import_0__.PRUNE_THRESHOLD;
+};
+/**
+* Get a comprehensive health assessment for a memory.
+*/
+function getMemoryHealth(memory, now) {
+	const retrievability = computeRetrievability(memory, now);
+	const stability = getEffectiveStability(memory);
+	const confidence = computeConfidence(memory, now);
+	return {
+		memoryId: memory.id,
+		retrievability,
+		stability,
+		confidence,
+		pruneEligible: confidence < __vite_ssr_import_0__.PRUNE_THRESHOLD
+	};
+};
+// ─── Internal Helpers ───────────────────────────────────────────
+/**
+* Compute the corroboration factor from access count.
+*
+*   factor = min(1.0, 0.5 + 0.1 * access_count)
+*
+* Starts at 0.5 (unconfirmed), grows by 0.1 per access, caps at 1.0.
+*/
+function computeCorroborationFactor(accessCount) {
+	return Math.min(1, .5 + .1 * accessCount);
+}
+/**
+* Get the effective stability for a memory.
+*
+* Prefers the persisted per-memory stability (memories.stability, written by
+* recordAccess/applyContradiction); falls back to the type's initial constant
+* for memories that have never been reinforced or penalized.
+*/
+function getEffectiveStability(memory) {
+	return memory.stability ?? __vite_ssr_import_0__.INITIAL_STABILITY[memory.type];
+}
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUEsQ0FBQTs7Ozs7OztBQWtCQTs7Ozs7Ozs7Ozs7O0FBa0JPLFNBQVMsc0JBQ2QsUUFDQSxLQUNRO0NBQ1IsTUFBTSxjQUFjLE9BQU8sS0FBSyxNQUFNLEtBQUssSUFBSSxJQUFJLEdBQUk7Q0FDdkQsTUFBTSxhQUFhLE9BQU8sZ0JBQWdCLE9BQU87Q0FDakQsTUFBTSxtQkFBbUIsY0FBYyxjQUFjO0NBRXJELElBQUksbUJBQW1CLEdBQUcsT0FBTztDQUVqQyxNQUFNLFlBQVksc0JBQXNCLE1BQU07Q0FDOUMsT0FBTyxLQUFLLElBQUksSUFBSyxrQkFBa0IsU0FBUztBQUNsRDs7Ozs7Ozs7Ozs7OztBQWNPLFNBQVMsa0JBQ2QsUUFDQSxLQUNRO0NBQ1IsTUFBTSxpQkFBaUIsc0JBQXNCLFFBQVEsR0FBRztDQUN4RCxNQUFNLGdCQUFnQiwyQkFBMkIsT0FBTyxXQUFXO0NBQ25FLE9BQU8sT0FBTyxhQUFhLGdCQUFnQjtBQUM3Qzs7Ozs7Ozs7Ozs7QUFZTyxTQUFTLHNCQUNkLFdBQ0EsUUFDQSxLQUNRO0NBQ1IsTUFBTSxpQkFBaUIsc0JBQXNCLFFBQVEsR0FBRztDQUN4RCxPQUFPLE1BQU8sWUFBWSxNQUFPLGlCQUFpQixLQUFPLE9BQU87QUFDbEU7Ozs7Ozs7Ozs7O0FBYU8sU0FBUyxtQkFDZCxRQUNBLEtBQzJDO0NBQzNDLE1BQU0sSUFBSSxzQkFBc0IsUUFBUSxHQUFHO0NBQzNDLE1BQU0sbUJBQW1CLHNCQUFzQixNQUFNO0NBQ3JELE1BQU0sZUFBZSxvQkFBb0IsSUFBSSwrQ0FBeUIsSUFBSTtDQUMxRSxNQUFNLGdCQUFnQixLQUFLLElBQUksR0FBSyxPQUFPLGFBQWEsR0FBSTtDQUU1RCxPQUFPO0VBQ0wsV0FBVztFQUNYLFlBQVk7Q0FDZDtBQUNGOzs7Ozs7OztBQVNPLFNBQVMsZ0JBQ2QsUUFDdUI7Q0FDdkIsTUFBTSxtQkFBbUIsc0JBQXNCLE1BQU07Q0FDckQsT0FBTyxFQUNMLFdBQVcsbUJBQW1CLDRDQUNoQztBQUNGOzs7Ozs7OztBQVVPLFNBQVMsZ0JBQ2QsUUFDQSxLQUNTO0NBQ1QsT0FBTyxrQkFBa0IsUUFBUSxHQUFHLElBQUk7QUFDMUM7Ozs7QUFLTyxTQUFTLGdCQUNkLFFBQ0EsS0FDYztDQUNkLE1BQU0saUJBQWlCLHNCQUFzQixRQUFRLEdBQUc7Q0FDeEQsTUFBTSxZQUFZLHNCQUFzQixNQUFNO0NBQzlDLE1BQU0sYUFBYSxrQkFBa0IsUUFBUSxHQUFHO0NBRWhELE9BQU87RUFDTCxVQUFVLE9BQU87RUFDakI7RUFDQTtFQUNBO0VBQ0EsZUFBZSxhQUFhO0NBQzlCO0FBQ0Y7Ozs7Ozs7OztBQVdBLFNBQVMsMkJBQTJCLGFBQTZCO0NBQy9ELE9BQU8sS0FBSyxJQUFJLEdBQUssS0FBTSxLQUFNLFdBQVc7QUFDOUM7Ozs7Ozs7O0FBU0EsU0FBUyxzQkFBc0IsUUFBd0I7Q0FDckQsT0FBTyxPQUFPLGFBQWEsd0NBQWtCLE9BQU87QUFDdEQiLCJuYW1lcyI6W10sImlnbm9yZUxpc3QiOltdLCJzb3VyY2VzIjpbImRlY2F5LnRzIl0sInNvdXJjZXNDb250ZW50IjpbIi8qKlxuICogRlNSUy1pbnNwaXJlZCBjb25maWRlbmNlIGRlY2F5IG1vZGVsIGZvciBzZW1hbnRpYyBtZW1vcmllcy5cbiAqXG4gKiBNZW1vcmllcyBkZWNheSBpbiByZXRyaWV2YWJpbGl0eSBvdmVyIHRpbWUsIG1vZHVsYXRlZCBieTpcbiAqIC0gVHlwZS1zcGVjaWZpYyBpbml0aWFsIHN0YWJpbGl0eSAocGF0dGVybiA+IHByZWZlcmVuY2UgPiBmYWN0KVxuICogLSBBY2Nlc3MgaGlzdG9yeSAoY29ycm9ib3JhdGlvbiBmYWN0b3IpXG4gKiAtIFN1Y2Nlc3NmdWwgcmV0cmlldmFscyAoc3RhYmlsaXR5IGdyb3d0aClcbiAqIC0gQ29udHJhZGljdGlvbnMgKHN0YWJpbGl0eSBwZW5hbHR5KVxuICpcbiAqIEtleSBmb3JtdWxhczpcbiAqICAgcmV0cmlldmFiaWxpdHkodCkgPSAwLjkgXiAoZGF5c19zaW5jZV9hY2Nlc3MgLyBzdGFiaWxpdHkpXG4gKiAgIGNvcnJvYm9yYXRpb24gICAgID0gbWluKDEuMCwgMC41ICsgMC4xICogYWNjZXNzX2NvdW50KVxuICogICBjb25maWRlbmNlICAgICAgICA9IGJhc2VfY29uZmlkZW5jZSAqIGNvcnJvYm9yYXRpb24gKiByZXRyaWV2YWJpbGl0eVxuICogICByZXRyaWV2YWxfc2NvcmUgICA9IDAuNTUgKiByZWxldmFuY2UgKyAwLjI1ICogcmV0cmlldmFiaWxpdHkgKyAwLjIwICogaW1wb3J0YW5jZVxuICovXG5cbmltcG9ydCB0eXBlIHsgTWVtb3J5IH0gZnJvbSBcIi4vdHlwZXMuanNcIjtcbmltcG9ydCB0eXBlIHsgTWVtb3J5SGVhbHRoIH0gZnJvbSBcIi4vdHlwZXMuanNcIjtcbmltcG9ydCB7XG4gIElOSVRJQUxfU1RBQklMSVRZLFxuICBTVEFCSUxJVFlfR1JPV1RIX1JBVEUsXG4gIENPTlRSQURJQ1RJT05fUEVOQUxUWSxcbiAgUFJVTkVfVEhSRVNIT0xELFxufSBmcm9tIFwiLi90eXBlcy5qc1wiO1xuXG4vLyDilIDilIDilIAgQ29yZSBEZWNheSBGdW5jdGlvbnMg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSAXG5cbi8qKlxuICogQ29tcHV0ZSB0aGUgY3VycmVudCByZXRyaWV2YWJpbGl0eSBvZiBhIG1lbW9yeS5cbiAqXG4gKiBVc2VzIHRoZSBGU1JTIHBvd2VyLWxhdyBkZWNheSBmb3JtdWxhOlxuICogICBSKHQpID0gMC45IF4gKGRheXNfc2luY2VfbGFzdF9hY2Nlc3MgLyBzdGFiaWxpdHkpXG4gKlxuICogSWYgdGhlIG1lbW9yeSBoYXMgbmV2ZXIgYmVlbiBhY2Nlc3NlZCwgZGF5cyBzaW5jZSBjcmVhdGlvbiBpcyB1c2VkLlxuICogUmV0dXJucyBhIHZhbHVlIGluIFswLCAxXSB3aGVyZSAxIG1lYW5zIHBlcmZlY3RseSByZXRyaWV2YWJsZS5cbiAqL1xuZXhwb3J0IGZ1bmN0aW9uIGNvbXB1dGVSZXRyaWV2YWJpbGl0eShcbiAgbWVtb3J5OiBNZW1vcnksXG4gIG5vdz86IG51bWJlcixcbik6IG51bWJlciB7XG4gIGNvbnN0IGN1cnJlbnRUaW1lID0gbm93ID8/IE1hdGguZmxvb3IoRGF0ZS5ub3coKSAvIDEwMDApO1xuICBjb25zdCBsYXN0QWNjZXNzID0gbWVtb3J5Lmxhc3RBY2Nlc3NlZCA/PyBtZW1vcnkuY3JlYXRlZEF0O1xuICBjb25zdCBkYXlzU2luY2VBY2Nlc3MgPSAoY3VycmVudFRpbWUgLSBsYXN0QWNjZXNzKSAvIDg2NDAwO1xuXG4gIGlmIChkYXlzU2luY2VBY2Nlc3MgPD0gMCkgcmV0dXJuIDEuMDtcblxuICBjb25zdCBzdGFiaWxpdHkgPSBnZXRFZmZlY3RpdmVTdGFiaWxpdHkobWVtb3J5KTtcbiAgcmV0dXJuIE1hdGgucG93KDAuOSwgZGF5c1NpbmNlQWNjZXNzIC8gc3RhYmlsaXR5KTtcbn1cblxuLyoqXG4gKiBDb21wdXRlIHRoZSBjb21wb3NpdGUgY29uZmlkZW5jZSBzY29yZSBmb3IgYSBtZW1vcnkuXG4gKlxuICogICBjb25maWRlbmNlID0gYmFzZV9jb25maWRlbmNlICogY29ycm9ib3JhdGlvbl9mYWN0b3IgKiByZXRyaWV2YWJpbGl0eVxuICpcbiAqIFdoZXJlOlxuICogICBjb3Jyb2JvcmF0aW9uX2ZhY3RvciA9IG1pbigxLjAsIDAuNSArIDAuMSAqIGFjY2Vzc19jb3VudClcbiAqXG4gKiBUaGlzIG1vZGVscyB0aGUgaWRlYSB0aGF0IG1lbW9yaWVzIGFjY2Vzc2VkIG1vcmUgb2Z0ZW4gYXJlIG1vcmVcbiAqIGNvcnJvYm9yYXRlZCAoaW5kZXBlbmRlbnRseSBjb25maXJtZWQpLCB3aGlsZSBtZW1vcmllcyB0aGF0IGhhdmVuJ3RcbiAqIGJlZW4gYWNjZXNzZWQgcmVjZW50bHkgYXJlIGxlc3MgcmVsaWFibGUuXG4gKi9cbmV4cG9ydCBmdW5jdGlvbiBjb21wdXRlQ29uZmlkZW5jZShcbiAgbWVtb3J5OiBNZW1vcnksXG4gIG5vdz86IG51bWJlcixcbik6IG51bWJlciB7XG4gIGNvbnN0IHJldHJpZXZhYmlsaXR5ID0gY29tcHV0ZVJldHJpZXZhYmlsaXR5KG1lbW9yeSwgbm93KTtcbiAgY29uc3QgY29ycm9ib3JhdGlvbiA9IGNvbXB1dGVDb3Jyb2JvcmF0aW9uRmFjdG9yKG1lbW9yeS5hY2Nlc3NDb3VudCk7XG4gIHJldHVybiBtZW1vcnkuY29uZmlkZW5jZSAqIGNvcnJvYm9yYXRpb24gKiByZXRyaWV2YWJpbGl0eTtcbn1cblxuLyoqXG4gKiBDb21wdXRlIGEgdW5pZmllZCByZXRyaWV2YWwgc2NvcmUgY29tYmluaW5nIHNlbWFudGljIHJlbGV2YW5jZSxcbiAqIHRlbXBvcmFsIHJldHJpZXZhYmlsaXR5LCBhbmQgaW1wb3J0YW5jZS5cbiAqXG4gKiAgIHNjb3JlID0gMC41NSAqIHJlbGV2YW5jZSArIDAuMjUgKiByZXRyaWV2YWJpbGl0eSArIDAuMjAgKiBpbXBvcnRhbmNlXG4gKlxuICogQHBhcmFtIHJlbGV2YW5jZSAtIHNlbWFudGljIHNpbWlsYXJpdHkgc2NvcmUgWzAsIDFdXG4gKiBAcGFyYW0gbWVtb3J5IC0gdGhlIG1lbW9yeSBiZWluZyBzY29yZWRcbiAqIEBwYXJhbSBub3cgLSBvcHRpb25hbCB1bml4IHRpbWVzdGFtcCBvdmVycmlkZVxuICovXG5leHBvcnQgZnVuY3Rpb24gY29tcHV0ZVJldHJpZXZhbFNjb3JlKFxuICByZWxldmFuY2U6IG51bWJlcixcbiAgbWVtb3J5OiBNZW1vcnksXG4gIG5vdz86IG51bWJlcixcbik6IG51bWJlciB7XG4gIGNvbnN0IHJldHJpZXZhYmlsaXR5ID0gY29tcHV0ZVJldHJpZXZhYmlsaXR5KG1lbW9yeSwgbm93KTtcbiAgcmV0dXJuIDAuNTUgKiByZWxldmFuY2UgKyAwLjI1ICogcmV0cmlldmFiaWxpdHkgKyAwLjIwICogbWVtb3J5LmltcG9ydGFuY2U7XG59XG5cbi8vIOKUgOKUgOKUgCBTdGF0ZSBUcmFuc2l0aW9ucyDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIBcblxuLyoqXG4gKiBDb21wdXRlIG5ldyBzdGFiaWxpdHkgYW5kIGltcG9ydGFuY2UgYWZ0ZXIgYSBzdWNjZXNzZnVsIGFjY2Vzcy5cbiAqXG4gKiBUaGUgRlNSUyBpbnNpZ2h0OiBoYXJkZXIgcmV0cmlldmFscyAobG93IFIpIHByb2R1Y2UgbW9yZSBzdGFiaWxpdHkgZ3Jvd3RoLlxuICogICBuZXdfc3RhYmlsaXR5ID0gc3RhYmlsaXR5ICogKDEgKyBTVEFCSUxJVFlfR1JPV1RIX1JBVEUgKiAoMSAtIFIpKVxuICogICBuZXdfaW1wb3J0YW5jZSA9IG1pbigxLjAsIGltcG9ydGFuY2UgKyAwLjAyKVxuICpcbiAqIFJldHVybnMgdGhlIG5ldyBzdGFiaWxpdHkgYW5kIGltcG9ydGFuY2UgdmFsdWVzIChjYWxsZXIgcGVyc2lzdHMgdGhlbSkuXG4gKi9cbmV4cG9ydCBmdW5jdGlvbiBvblN1Y2Nlc3NmdWxBY2Nlc3MoXG4gIG1lbW9yeTogTWVtb3J5LFxuICBub3c/OiBudW1iZXIsXG4pOiB7IHN0YWJpbGl0eTogbnVtYmVyOyBpbXBvcnRhbmNlOiBudW1iZXIgfSB7XG4gIGNvbnN0IFIgPSBjb21wdXRlUmV0cmlldmFiaWxpdHkobWVtb3J5LCBub3cpO1xuICBjb25zdCBjdXJyZW50U3RhYmlsaXR5ID0gZ2V0RWZmZWN0aXZlU3RhYmlsaXR5KG1lbW9yeSk7XG4gIGNvbnN0IG5ld1N0YWJpbGl0eSA9IGN1cnJlbnRTdGFiaWxpdHkgKiAoMSArIFNUQUJJTElUWV9HUk9XVEhfUkFURSAqICgxIC0gUikpO1xuICBjb25zdCBuZXdJbXBvcnRhbmNlID0gTWF0aC5taW4oMS4wLCBtZW1vcnkuaW1wb3J0YW5jZSArIDAuMDIpO1xuXG4gIHJldHVybiB7XG4gICAgc3RhYmlsaXR5OiBuZXdTdGFiaWxpdHksXG4gICAgaW1wb3J0YW5jZTogbmV3SW1wb3J0YW5jZSxcbiAgfTtcbn1cblxuLyoqXG4gKiBDb21wdXRlIG5ldyBzdGFiaWxpdHkgYWZ0ZXIgYSBjb250cmFkaWN0aW9uIGlzIGRldGVjdGVkLlxuICpcbiAqICAgbmV3X3N0YWJpbGl0eSA9IHN0YWJpbGl0eSAqIENPTlRSQURJQ1RJT05fUEVOQUxUWSAoMC44KVxuICpcbiAqIFRoaXMgcmVkdWNlcyB0aGUgbWVtb3J5J3MgcGVyY2VpdmVkIHJlbGlhYmlsaXR5LCBtYWtpbmcgaXQgZGVjYXkgZmFzdGVyLlxuICovXG5leHBvcnQgZnVuY3Rpb24gb25Db250cmFkaWN0aW9uKFxuICBtZW1vcnk6IE1lbW9yeSxcbik6IHsgc3RhYmlsaXR5OiBudW1iZXIgfSB7XG4gIGNvbnN0IGN1cnJlbnRTdGFiaWxpdHkgPSBnZXRFZmZlY3RpdmVTdGFiaWxpdHkobWVtb3J5KTtcbiAgcmV0dXJuIHtcbiAgICBzdGFiaWxpdHk6IGN1cnJlbnRTdGFiaWxpdHkgKiBDT05UUkFESUNUSU9OX1BFTkFMVFksXG4gIH07XG59XG5cbi8vIOKUgOKUgOKUgCBQcnVuaW5nICYgSGVhbHRoIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgFxuXG4vKipcbiAqIERldGVybWluZSBpZiBhIG1lbW9yeSBpcyBlbGlnaWJsZSBmb3IgcHJ1bmluZy5cbiAqXG4gKiBBIG1lbW9yeSBpcyBwcnVuZS1lbGlnaWJsZSB3aGVuIGl0cyBjb21wb3NpdGUgY29uZmlkZW5jZVxuICogZHJvcHMgYmVsb3cgUFJVTkVfVEhSRVNIT0xEICgwLjEpLlxuICovXG5leHBvcnQgZnVuY3Rpb24gaXNQcnVuZUVsaWdpYmxlKFxuICBtZW1vcnk6IE1lbW9yeSxcbiAgbm93PzogbnVtYmVyLFxuKTogYm9vbGVhbiB7XG4gIHJldHVybiBjb21wdXRlQ29uZmlkZW5jZShtZW1vcnksIG5vdykgPCBQUlVORV9USFJFU0hPTEQ7XG59XG5cbi8qKlxuICogR2V0IGEgY29tcHJlaGVuc2l2ZSBoZWFsdGggYXNzZXNzbWVudCBmb3IgYSBtZW1vcnkuXG4gKi9cbmV4cG9ydCBmdW5jdGlvbiBnZXRNZW1vcnlIZWFsdGgoXG4gIG1lbW9yeTogTWVtb3J5LFxuICBub3c/OiBudW1iZXIsXG4pOiBNZW1vcnlIZWFsdGgge1xuICBjb25zdCByZXRyaWV2YWJpbGl0eSA9IGNvbXB1dGVSZXRyaWV2YWJpbGl0eShtZW1vcnksIG5vdyk7XG4gIGNvbnN0IHN0YWJpbGl0eSA9IGdldEVmZmVjdGl2ZVN0YWJpbGl0eShtZW1vcnkpO1xuICBjb25zdCBjb25maWRlbmNlID0gY29tcHV0ZUNvbmZpZGVuY2UobWVtb3J5LCBub3cpO1xuXG4gIHJldHVybiB7XG4gICAgbWVtb3J5SWQ6IG1lbW9yeS5pZCxcbiAgICByZXRyaWV2YWJpbGl0eSxcbiAgICBzdGFiaWxpdHksXG4gICAgY29uZmlkZW5jZSxcbiAgICBwcnVuZUVsaWdpYmxlOiBjb25maWRlbmNlIDwgUFJVTkVfVEhSRVNIT0xELFxuICB9O1xufVxuXG4vLyDilIDilIDilIAgSW50ZXJuYWwgSGVscGVycyDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIBcblxuLyoqXG4gKiBDb21wdXRlIHRoZSBjb3Jyb2JvcmF0aW9uIGZhY3RvciBmcm9tIGFjY2VzcyBjb3VudC5cbiAqXG4gKiAgIGZhY3RvciA9IG1pbigxLjAsIDAuNSArIDAuMSAqIGFjY2Vzc19jb3VudClcbiAqXG4gKiBTdGFydHMgYXQgMC41ICh1bmNvbmZpcm1lZCksIGdyb3dzIGJ5IDAuMSBwZXIgYWNjZXNzLCBjYXBzIGF0IDEuMC5cbiAqL1xuZnVuY3Rpb24gY29tcHV0ZUNvcnJvYm9yYXRpb25GYWN0b3IoYWNjZXNzQ291bnQ6IG51bWJlcik6IG51bWJlciB7XG4gIHJldHVybiBNYXRoLm1pbigxLjAsIDAuNSArIDAuMSAqIGFjY2Vzc0NvdW50KTtcbn1cblxuLyoqXG4gKiBHZXQgdGhlIGVmZmVjdGl2ZSBzdGFiaWxpdHkgZm9yIGEgbWVtb3J5LlxuICpcbiAqIFByZWZlcnMgdGhlIHBlcnNpc3RlZCBwZXItbWVtb3J5IHN0YWJpbGl0eSAobWVtb3JpZXMuc3RhYmlsaXR5LCB3cml0dGVuIGJ5XG4gKiByZWNvcmRBY2Nlc3MvYXBwbHlDb250cmFkaWN0aW9uKTsgZmFsbHMgYmFjayB0byB0aGUgdHlwZSdzIGluaXRpYWwgY29uc3RhbnRcbiAqIGZvciBtZW1vcmllcyB0aGF0IGhhdmUgbmV2ZXIgYmVlbiByZWluZm9yY2VkIG9yIHBlbmFsaXplZC5cbiAqL1xuZnVuY3Rpb24gZ2V0RWZmZWN0aXZlU3RhYmlsaXR5KG1lbW9yeTogTWVtb3J5KTogbnVtYmVyIHtcbiAgcmV0dXJuIG1lbW9yeS5zdGFiaWxpdHkgPz8gSU5JVElBTF9TVEFCSUxJVFlbbWVtb3J5LnR5cGVdO1xufVxuIl0sImZpbGUiOiIvc3JjL3NlbWFudGljL2RlY2F5LnRzIn0=
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjQiLCJkeW5hbWljRGVwcyI6IjUiLCJzdGF0aWNNb2NrcyI6bnVsbH0sIi9Vc2Vycy9kZXZpbm1sb3dlL2ZhY3RvcnkvbG9jYWwtZmFjdG9yeS9kYXRhL3dvcmt0cmVlcy9FTkctMTU1L3NyYy9zZW1hbnRpYy9kZWNheS50cyIsIi9zcmMvc2VtYW50aWMvZGVjYXkudHMiLFtdLFsiNiJdLFtdLCIvc3JjL3NlbWFudGljL3R5cGVzLnRzIl0=

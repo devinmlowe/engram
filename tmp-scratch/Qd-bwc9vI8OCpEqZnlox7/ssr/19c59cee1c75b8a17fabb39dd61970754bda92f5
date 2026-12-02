@@ -1,0 +1,92 @@
+__vite_ssr_exportName__("StoreGuardError", () => { try { return StoreGuardError } catch {} });
+__vite_ssr_exportName__("resolveStorePath", () => { try { return resolveStorePath } catch {} });
+__vite_ssr_exportName__("assertUsableStore", () => { try { return assertUsableStore } catch {} });
+__vite_ssr_exportName__("openStoreReadonly", () => { try { return openStoreReadonly } catch {} });
+const __vite_ssr_import_0__ = await __vite_ssr_import__("node:fs", {"importedNames":["statSync","openSync","readSync","closeSync"]});
+const __vite_ssr_import_1__ = await __vite_ssr_import__("node:path", {"importedNames":["isAbsolute","join","resolve"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("/node_modules/better-sqlite3/lib/index.js", {"importedNames":["default"]});
+const __vite_ssr_import_3__ = await __vite_ssr_import__("/node_modules/sqlite-vec/index.mjs");
+const __vite_ssr_import_4__ = await __vite_ssr_import__("/src/_core/config/index.ts", {"importedNames":["resolveDefaultDataDir"]});
+/**
+* eval/src/store.ts — store-path resolution, usability guard, read-only open.
+*
+* SPEC-001: resolution goes through Engram's own config logic
+* (src/_core/config/index.ts) or an explicit --db flag; assertUsableStore
+* hard-fails with StoreGuardError on missing / 0-byte / non-SQLite files.
+* SPEC-003: openStoreReadonly is the single open path every suite uses,
+* pinned to better-sqlite3 `{ readonly: true }` + the sqlite-vec extension.
+*/
+
+
+
+
+
+/** Raised when the resolved store is not a usable SQLite database. */
+class StoreGuardError extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "StoreGuardError";
+	}
+};
+const SQLITE_HEADER = "SQLite format 3\0";
+/**
+* Resolve the store path the same way Engram itself does: --db wins, then
+* Engram's config logic (ENGRAM_DATA_DIR / XDG semantics → <dataDir>/engram.db).
+*/
+function resolveStorePath(options = {}) {
+	if (options.dbFlag) {
+		const db = options.dbFlag;
+		return (0,__vite_ssr_import_1__.isAbsolute)(db) ? db : (0,__vite_ssr_import_1__.resolve)(db);
+	};
+	const env = options.env ?? process.env;
+	// Same precedence as Engram's loadConfig(): ENGRAM_DATA_DIR first, then
+	// resolveDefaultDataDir (XDG semantics → historical ~/.local/share/engram).
+	const trimmed = env.ENGRAM_DATA_DIR?.trim();
+	const dataDir = trimmed && trimmed.length > 0 ? trimmed : (0,__vite_ssr_import_4__.resolveDefaultDataDir)(env);
+	return (0,__vite_ssr_import_1__.join)(dataDir, "engram.db");
+};
+/** Assert the file at `path` is a present, non-empty, real SQLite database. */
+function assertUsableStore(path) {
+	let size;
+	try {
+		size = (0,__vite_ssr_import_0__.statSync)(path).size;
+	} catch {
+		throw new StoreGuardError(`store not found (missing): ${path}`);
+	};
+	if (size === 0) {
+		throw new StoreGuardError(`store is 0 bytes (empty): ${path}`);
+	};
+	const fd = (0,__vite_ssr_import_0__.openSync)(path, "r");
+	try {
+		const buf = Buffer.alloc(16);
+		const read = (0,__vite_ssr_import_0__.readSync)(fd, buf, 0, 16, 0);
+		if (read < 16 || !buf.equals(Buffer.from(SQLITE_HEADER, "utf8"))) {
+			throw new StoreGuardError(`store is not a SQLite database (bad header): ${path}`);
+		}
+	} finally {
+		(0,__vite_ssr_import_0__.closeSync)(fd);
+	}
+};
+/**
+* Open a SQLite store strictly read-only. This is the one open path all
+* suites share (SPEC-003 pin): better-sqlite3 `readonly: true` — writes throw.
+*/
+function openStoreReadonly(path) {
+	assertUsableStore(path);
+	const db = new __vite_ssr_import_2__.default(path, {
+		readonly: true,
+		fileMustExist: true
+	});
+	try {
+		__vite_ssr_import_3__.load(db);
+	} catch (err) {
+		db.close();
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new Error(`eval: failed to load the sqlite-vec extension for ` + `${process.platform}-${process.arch}: ${detail}`);
+	};
+	return db;
+}
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUEsQ0FBQTs7OztBQVVBO0FBQ0E7QUFDQTtBQUNBO0FBQ0E7Ozs7Ozs7Ozs7Ozs7Ozs7QUFHTyxNQUFNLHdCQUF3QixNQUFNO0NBQ3pDLFlBQVksU0FBaUI7RUFDM0IsTUFBTSxPQUFPO0VBQ2IsS0FBSyxPQUFPO0NBQ2Q7QUFDRjtBQUVBLE1BQU0sZ0JBQWdCOzs7OztBQWFmLFNBQVMsaUJBQWlCLFVBQW1DLENBQUMsR0FBVztDQUM5RSxJQUFJLFFBQVEsUUFBUTtFQUNsQixNQUFNLEtBQUssUUFBUTtFQUNuQixPQUFPLHFDQUFXLEVBQUUsSUFBSSxLQUFLLGtDQUFRLEVBQUU7Q0FDekM7Q0FDQSxNQUFNLE1BQU0sUUFBUSxPQUFPLFFBQVE7OztDQUduQyxNQUFNLFVBQVUsSUFBSSxpQkFBaUIsS0FBSztDQUMxQyxNQUFNLFVBQVUsV0FBVyxRQUFRLFNBQVMsSUFBSSxVQUFVLGdEQUFzQixHQUFHO0NBQ25GLE9BQU8sK0JBQUssU0FBUyxXQUFXO0FBQ2xDOztBQUdPLFNBQVMsa0JBQWtCLE1BQW9CO0NBQ3BELElBQUk7Q0FDSixJQUFJO0VBQ0YsT0FBTyxtQ0FBUyxJQUFJLENBQUMsQ0FBQztDQUN4QixRQUFRO0VBQ04sTUFBTSxJQUFJLGdCQUFnQiw4QkFBOEIsTUFBTTtDQUNoRTtDQUNBLElBQUksU0FBUyxHQUFHO0VBQ2QsTUFBTSxJQUFJLGdCQUFnQiw2QkFBNkIsTUFBTTtDQUMvRDtDQUNBLE1BQU0sS0FBSyxtQ0FBUyxNQUFNLEdBQUc7Q0FDN0IsSUFBSTtFQUNGLE1BQU0sTUFBTSxPQUFPLE1BQU0sRUFBRTtFQUMzQixNQUFNLE9BQU8sbUNBQVMsSUFBSSxLQUFLLEdBQUcsSUFBSSxDQUFDO0VBQ3ZDLElBQUksT0FBTyxNQUFNLENBQUMsSUFBSSxPQUFPLE9BQU8sS0FBSyxlQUFlLE1BQU0sQ0FBQyxHQUFHO0dBQ2hFLE1BQU0sSUFBSSxnQkFDUixnREFBZ0QsTUFDbEQ7RUFDRjtDQUNGLFVBQVU7RUFDUixvQ0FBVSxFQUFFO0NBQ2Q7QUFDRjs7Ozs7QUFNTyxTQUFTLGtCQUFrQixNQUFpQztDQUNqRSxrQkFBa0IsSUFBSTtDQUN0QixNQUFNLEtBQUssSUFBSSw4QkFBUyxNQUFNO0VBQUUsVUFBVTtFQUFNLGVBQWU7Q0FBSyxDQUFDO0NBQ3JFLElBQUk7RUFDRixzQkFBVSxLQUFLLEVBQUU7Q0FDbkIsU0FBUyxLQUFLO0VBQ1osR0FBRyxNQUFNO0VBQ1QsTUFBTSxTQUFTLGVBQWUsUUFBUSxJQUFJLFVBQVUsT0FBTyxHQUFHO0VBQzlELE1BQU0sSUFBSSxNQUNSLHVEQUNFLEdBQUcsUUFBUSxTQUFTLEdBQUcsUUFBUSxLQUFLLElBQUksUUFDNUM7Q0FDRjtDQUNBLE9BQU87QUFDVCIsIm5hbWVzIjpbXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsic3RvcmUudHMiXSwic291cmNlc0NvbnRlbnQiOlsiLyoqXG4gKiBldmFsL3NyYy9zdG9yZS50cyDigJQgc3RvcmUtcGF0aCByZXNvbHV0aW9uLCB1c2FiaWxpdHkgZ3VhcmQsIHJlYWQtb25seSBvcGVuLlxuICpcbiAqIFNQRUMtMDAxOiByZXNvbHV0aW9uIGdvZXMgdGhyb3VnaCBFbmdyYW0ncyBvd24gY29uZmlnIGxvZ2ljXG4gKiAoc3JjL19jb3JlL2NvbmZpZy9pbmRleC50cykgb3IgYW4gZXhwbGljaXQgLS1kYiBmbGFnOyBhc3NlcnRVc2FibGVTdG9yZVxuICogaGFyZC1mYWlscyB3aXRoIFN0b3JlR3VhcmRFcnJvciBvbiBtaXNzaW5nIC8gMC1ieXRlIC8gbm9uLVNRTGl0ZSBmaWxlcy5cbiAqIFNQRUMtMDAzOiBvcGVuU3RvcmVSZWFkb25seSBpcyB0aGUgc2luZ2xlIG9wZW4gcGF0aCBldmVyeSBzdWl0ZSB1c2VzLFxuICogcGlubmVkIHRvIGJldHRlci1zcWxpdGUzIGB7IHJlYWRvbmx5OiB0cnVlIH1gICsgdGhlIHNxbGl0ZS12ZWMgZXh0ZW5zaW9uLlxuICovXG5cbmltcG9ydCB7IHN0YXRTeW5jLCBvcGVuU3luYywgcmVhZFN5bmMsIGNsb3NlU3luYyB9IGZyb20gXCJub2RlOmZzXCI7XG5pbXBvcnQgeyBpc0Fic29sdXRlLCBqb2luLCByZXNvbHZlIH0gZnJvbSBcIm5vZGU6cGF0aFwiO1xuaW1wb3J0IERhdGFiYXNlIGZyb20gXCJiZXR0ZXItc3FsaXRlM1wiO1xuaW1wb3J0ICogYXMgc3FsaXRlVmVjIGZyb20gXCJzcWxpdGUtdmVjXCI7XG5pbXBvcnQgeyByZXNvbHZlRGVmYXVsdERhdGFEaXIgfSBmcm9tIFwiLi4vLi4vc3JjL19jb3JlL2NvbmZpZy9pbmRleC5qc1wiO1xuXG4vKiogUmFpc2VkIHdoZW4gdGhlIHJlc29sdmVkIHN0b3JlIGlzIG5vdCBhIHVzYWJsZSBTUUxpdGUgZGF0YWJhc2UuICovXG5leHBvcnQgY2xhc3MgU3RvcmVHdWFyZEVycm9yIGV4dGVuZHMgRXJyb3Ige1xuICBjb25zdHJ1Y3RvcihtZXNzYWdlOiBzdHJpbmcpIHtcbiAgICBzdXBlcihtZXNzYWdlKTtcbiAgICB0aGlzLm5hbWUgPSBcIlN0b3JlR3VhcmRFcnJvclwiO1xuICB9XG59XG5cbmNvbnN0IFNRTElURV9IRUFERVIgPSBcIlNRTGl0ZSBmb3JtYXQgM1xcMFwiO1xuXG5leHBvcnQgaW50ZXJmYWNlIFJlc29sdmVTdG9yZVBhdGhPcHRpb25zIHtcbiAgLyoqIEV4cGxpY2l0IC0tZGIgZmxhZzsgd2lucyBvdmVyIGVudmlyb25tZW50IHJlc29sdXRpb24uICovXG4gIGRiRmxhZz86IHN0cmluZztcbiAgLyoqIEVudmlyb25tZW50IHVzZWQgZm9yIEVuZ3JhbSdzIG93biBkZWZhdWx0LWRhdGEtZGlyIHJlc29sdXRpb24uICovXG4gIGVudj86IFJlY29yZDxzdHJpbmcsIHN0cmluZyB8IHVuZGVmaW5lZD47XG59XG5cbi8qKlxuICogUmVzb2x2ZSB0aGUgc3RvcmUgcGF0aCB0aGUgc2FtZSB3YXkgRW5ncmFtIGl0c2VsZiBkb2VzOiAtLWRiIHdpbnMsIHRoZW5cbiAqIEVuZ3JhbSdzIGNvbmZpZyBsb2dpYyAoRU5HUkFNX0RBVEFfRElSIC8gWERHIHNlbWFudGljcyDihpIgPGRhdGFEaXI+L2VuZ3JhbS5kYikuXG4gKi9cbmV4cG9ydCBmdW5jdGlvbiByZXNvbHZlU3RvcmVQYXRoKG9wdGlvbnM6IFJlc29sdmVTdG9yZVBhdGhPcHRpb25zID0ge30pOiBzdHJpbmcge1xuICBpZiAob3B0aW9ucy5kYkZsYWcpIHtcbiAgICBjb25zdCBkYiA9IG9wdGlvbnMuZGJGbGFnO1xuICAgIHJldHVybiBpc0Fic29sdXRlKGRiKSA/IGRiIDogcmVzb2x2ZShkYik7XG4gIH1cbiAgY29uc3QgZW52ID0gb3B0aW9ucy5lbnYgPz8gcHJvY2Vzcy5lbnY7XG4gIC8vIFNhbWUgcHJlY2VkZW5jZSBhcyBFbmdyYW0ncyBsb2FkQ29uZmlnKCk6IEVOR1JBTV9EQVRBX0RJUiBmaXJzdCwgdGhlblxuICAvLyByZXNvbHZlRGVmYXVsdERhdGFEaXIgKFhERyBzZW1hbnRpY3Mg4oaSIGhpc3RvcmljYWwgfi8ubG9jYWwvc2hhcmUvZW5ncmFtKS5cbiAgY29uc3QgdHJpbW1lZCA9IGVudi5FTkdSQU1fREFUQV9ESVI/LnRyaW0oKTtcbiAgY29uc3QgZGF0YURpciA9IHRyaW1tZWQgJiYgdHJpbW1lZC5sZW5ndGggPiAwID8gdHJpbW1lZCA6IHJlc29sdmVEZWZhdWx0RGF0YURpcihlbnYpO1xuICByZXR1cm4gam9pbihkYXRhRGlyLCBcImVuZ3JhbS5kYlwiKTtcbn1cblxuLyoqIEFzc2VydCB0aGUgZmlsZSBhdCBgcGF0aGAgaXMgYSBwcmVzZW50LCBub24tZW1wdHksIHJlYWwgU1FMaXRlIGRhdGFiYXNlLiAqL1xuZXhwb3J0IGZ1bmN0aW9uIGFzc2VydFVzYWJsZVN0b3JlKHBhdGg6IHN0cmluZyk6IHZvaWQge1xuICBsZXQgc2l6ZTogbnVtYmVyO1xuICB0cnkge1xuICAgIHNpemUgPSBzdGF0U3luYyhwYXRoKS5zaXplO1xuICB9IGNhdGNoIHtcbiAgICB0aHJvdyBuZXcgU3RvcmVHdWFyZEVycm9yKGBzdG9yZSBub3QgZm91bmQgKG1pc3NpbmcpOiAke3BhdGh9YCk7XG4gIH1cbiAgaWYgKHNpemUgPT09IDApIHtcbiAgICB0aHJvdyBuZXcgU3RvcmVHdWFyZEVycm9yKGBzdG9yZSBpcyAwIGJ5dGVzIChlbXB0eSk6ICR7cGF0aH1gKTtcbiAgfVxuICBjb25zdCBmZCA9IG9wZW5TeW5jKHBhdGgsIFwiclwiKTtcbiAgdHJ5IHtcbiAgICBjb25zdCBidWYgPSBCdWZmZXIuYWxsb2MoMTYpO1xuICAgIGNvbnN0IHJlYWQgPSByZWFkU3luYyhmZCwgYnVmLCAwLCAxNiwgMCk7XG4gICAgaWYgKHJlYWQgPCAxNiB8fCAhYnVmLmVxdWFscyhCdWZmZXIuZnJvbShTUUxJVEVfSEVBREVSLCBcInV0ZjhcIikpKSB7XG4gICAgICB0aHJvdyBuZXcgU3RvcmVHdWFyZEVycm9yKFxuICAgICAgICBgc3RvcmUgaXMgbm90IGEgU1FMaXRlIGRhdGFiYXNlIChiYWQgaGVhZGVyKTogJHtwYXRofWAsXG4gICAgICApO1xuICAgIH1cbiAgfSBmaW5hbGx5IHtcbiAgICBjbG9zZVN5bmMoZmQpO1xuICB9XG59XG5cbi8qKlxuICogT3BlbiBhIFNRTGl0ZSBzdG9yZSBzdHJpY3RseSByZWFkLW9ubHkuIFRoaXMgaXMgdGhlIG9uZSBvcGVuIHBhdGggYWxsXG4gKiBzdWl0ZXMgc2hhcmUgKFNQRUMtMDAzIHBpbik6IGJldHRlci1zcWxpdGUzIGByZWFkb25seTogdHJ1ZWAg4oCUIHdyaXRlcyB0aHJvdy5cbiAqL1xuZXhwb3J0IGZ1bmN0aW9uIG9wZW5TdG9yZVJlYWRvbmx5KHBhdGg6IHN0cmluZyk6IERhdGFiYXNlLkRhdGFiYXNlIHtcbiAgYXNzZXJ0VXNhYmxlU3RvcmUocGF0aCk7XG4gIGNvbnN0IGRiID0gbmV3IERhdGFiYXNlKHBhdGgsIHsgcmVhZG9ubHk6IHRydWUsIGZpbGVNdXN0RXhpc3Q6IHRydWUgfSk7XG4gIHRyeSB7XG4gICAgc3FsaXRlVmVjLmxvYWQoZGIpO1xuICB9IGNhdGNoIChlcnIpIHtcbiAgICBkYi5jbG9zZSgpO1xuICAgIGNvbnN0IGRldGFpbCA9IGVyciBpbnN0YW5jZW9mIEVycm9yID8gZXJyLm1lc3NhZ2UgOiBTdHJpbmcoZXJyKTtcbiAgICB0aHJvdyBuZXcgRXJyb3IoXG4gICAgICBgZXZhbDogZmFpbGVkIHRvIGxvYWQgdGhlIHNxbGl0ZS12ZWMgZXh0ZW5zaW9uIGZvciBgICtcbiAgICAgICAgYCR7cHJvY2Vzcy5wbGF0Zm9ybX0tJHtwcm9jZXNzLmFyY2h9OiAke2RldGFpbH1gLFxuICAgICk7XG4gIH1cbiAgcmV0dXJuIGRiO1xufVxuIl0sImZpbGUiOiIvZXZhbC9zcmMvc3RvcmUudHMifQ==
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjQiLCJkeW5hbWljRGVwcyI6IjUiLCJzdGF0aWNNb2NrcyI6bnVsbH0sIi9Vc2Vycy9kZXZpbm1sb3dlL2ZhY3RvcnkvbG9jYWwtZmFjdG9yeS9kYXRhL3dvcmt0cmVlcy9FTkctMTU1L2V2YWwvc3JjL3N0b3JlLnRzIiwiL2V2YWwvc3JjL3N0b3JlLnRzIixbXSxbIjYiLCI3IiwiOCIsIjkiLCIxMCJdLFtdLCJub2RlOmZzIiwibm9kZTpwYXRoIiwiL25vZGVfbW9kdWxlcy9iZXR0ZXItc3FsaXRlMy9saWIvaW5kZXguanMiLCIvbm9kZV9tb2R1bGVzL3NxbGl0ZS12ZWMvaW5kZXgubWpzIiwiL3NyYy9fY29yZS9jb25maWcvaW5kZXgudHMiXQ==
