@@ -115,3 +115,10 @@ Tests: `spec007-hermeticity.test.ts` (+ mini-DB usage asserted in 002–004).
 SPEC-001 S · SPEC-002 M · SPEC-003 S · SPEC-004 S · SPEC-005 S · SPEC-006 M ·
 SPEC-007 S. One builder run is plausible but M-sized; the risk concentrates in
 SPEC-002 (live sampling + scoring plumbing) and SPEC-006 (CLI/report).
+
+## History, drift and modes (ENG-155)
+
+- Every `npm run eval` appends one aggregate-metrics line to `eval/history/runs.jsonl` (append-only; no memory text). With `--out <dir>` and no `--history`, the line goes to `<dir>/history/runs.jsonl`.
+- `npm run eval -- --drift` (or `npm run eval:drift`) renders first/last/delta per metric for hermetic runs; it neither runs the eval nor appends.
+- `report.md` is labelled `Store mode: hermetic|live`. Hermetic is the gate; `--live` is a read-only smoke and never the gate.
+- Metrics now include MRR and nDCG@10 (binary relevance; relevant = the surviving fact). The conditioned query drops the surviving content and uses the conflict description, discriminative terms and recency qualifiers, so it can diverge from plain.

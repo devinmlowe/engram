@@ -1,53 +1,64 @@
 {
-  "generatedAt": "2026-11-18T22:44:49.100Z",
+  "generatedAt": "2026-12-02T14:15:12.329Z",
   "store": {
-    "mode": "live",
-    "path": "/Users/devinmlowe/.local/share/engram/engram.db"
+    "mode": "hermetic",
+    "path": "/Users/devinmlowe/factory/local-factory/data/worktrees/ENG-155/.tmpx/engram-eval-jRPArw/engram.db"
   },
   "suites": {
     "conflicts": {
-      "n": 50,
-      "staleSurfacingRate": 0.06,
+      "n": 2,
+      "staleSurfacingRate": 0,
       "recallAtK": [
         {
           "k": 1,
-          "value": 0.02
+          "value": 0
         },
         {
           "k": 3,
-          "value": 0.06
+          "value": 0
         },
         {
           "k": 10,
-          "value": 0.38
+          "value": 1
         }
-      ]
+      ],
+      "mrr": 0.15476190476190477,
+      "ndcgAt10": 0.34477026022067775
     },
     "temporal": {
-      "n": 18,
-      "orderingCorrectRate": 0.8333333333333334
+      "n": 1,
+      "orderingCorrectRate": 1
     },
     "redaction": {
-      "n": 13,
+      "n": 0,
       "leakageRate": 0
     }
   },
   "conflictVerdict": {
-    "staleSurfacingRate": 0.06,
+    "staleSurfacingRate": 0,
     "threshold": 0.3,
     "materiallyWeak": false
   },
   "queryConditionedSlice": {
     "plain": {
-      "n": 50,
-      "staleSurfacingRate": 0.06,
-      "recallAt3": 0.06
+      "n": 2,
+      "staleSurfacingRate": 0,
+      "recallAt1": 0,
+      "recallAt3": 0,
+      "recallAt10": 1,
+      "mrr": 0.15476190476190477,
+      "ndcgAt10": 0.34477026022067775
     },
     "conditioned": {
-      "n": 50,
-      "staleSurfacingRate": 0.06,
-      "recallAt3": 0.06
-    }
+      "n": 2,
+      "staleSurfacingRate": 0,
+      "recallAt1": 0,
+      "recallAt3": 0,
+      "recallAt10": 1,
+      "mrr": 0.15476190476190477,
+      "ndcgAt10": 0.34477026022067775
+    },
+    "divergentCases": 1
   },
-  "durationMs": 12129
+  "durationMs": 599
 }

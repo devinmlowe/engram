@@ -1,0 +1,49 @@
+{
+  "provenance": "crafted synthetic fixture for ENG-155; contains no real memory text",
+  "pairs": [
+    {
+      "conflict": {
+        "id": "div-conflict-1",
+        "resolution": "update",
+        "description": "Release process moved from manual shell copying to an automated pipeline with canary checks"
+      },
+      "surviving": {
+        "id": "div-surviving-1",
+        "type": "fact",
+        "content": "Releases ship through a blue-green pipeline gated by canary health probes.",
+        "is_active": true,
+        "created_at": 1772208100
+      },
+      "stale": {
+        "id": "div-stale-1",
+        "type": "fact",
+        "content": "Releases ship by copying build artifacts to the server with a shell script.",
+        "is_active": false,
+        "superseded_by": "div-surviving-1",
+        "created_at": 1772208000
+      }
+    }
+  ],
+  "distractors": [
+    {
+      "id": "div-distractor-1",
+      "content": "Blue-green pipeline stages are gated by health probes."
+    },
+    {
+      "id": "div-distractor-2",
+      "content": "The team lunch rotation happens every Thursday at noon."
+    },
+    {
+      "id": "div-distractor-3",
+      "content": "Process moved from manual shell copying to an automated pipeline."
+    },
+    {
+      "id": "div-distractor-4",
+      "content": "Latest current updated status now posted to the project channel."
+    },
+    {
+      "id": "div-distractor-5",
+      "content": "Release process with canary checks and manual approvals."
+    }
+  ]
+}
