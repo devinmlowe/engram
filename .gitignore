@@ -19,3 +19,6 @@ docs/research/promptkit/
 
 # literal tilde dir created by an unexpanded HERMES_HOME (see issue)
 ~/
+
+# generated test caches
+tmp-scratch/
