@@ -13,11 +13,8 @@
  *   confidence        = base_confidence * corroboration * retrievability
  *   freshness         = 0.5 ^ (age_days / FRESHNESS_HALF_LIFE_DAYS)
  *   retrieval_score   = 0.55 * relevance + 0.25 * retrievability + 0.20 * importance
-<<<<<<< HEAD
  *                       + freshness_weight * freshness
-=======
  *                       + conflict adjustment (+WIN_BOOST survivor / -LOSS_PENALTY loser)
->>>>>>> 438c5bd (Add conflict-aware term to searchSemantic ranking (#157))
  */
 
 import type { Memory } from "./types.js";
