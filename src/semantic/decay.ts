@@ -14,6 +14,7 @@
  *   freshness         = 0.5 ^ (age_days / FRESHNESS_HALF_LIFE_DAYS)
  *   retrieval_score   = 0.55 * relevance + 0.25 * retrievability + 0.20 * importance
  *                       + freshness_weight * freshness
+ *                       + conflict adjustment (+WIN_BOOST survivor / -LOSS_PENALTY loser)
  */
 
 import type { Memory } from "./types.js";
@@ -73,6 +74,11 @@ export function computeConfidence(
   return memory.confidence * corroboration * retrievability;
 }
 
+/** Score boost for a memory that survived a conflict (winner only). */
+export const CONFLICT_WIN_BOOST = 0.4;
+/** Score penalty for a memory recorded as a conflict loser (loser only). */
+export const CONFLICT_LOSS_PENALTY = 1.0;
+
 /**
  * Compute a unified retrieval score combining semantic relevance,
  * temporal retrievability, and importance.
@@ -89,11 +95,20 @@ export function computeRetrievalScore(
   memory: Memory,
   now?: number,
   freshnessWeight: number = FRESHNESS_WEIGHT,
+  conflict?: { wins: number; losses: number },
 ): number {
   const retrievability = computeRetrievability(memory, now);
   const base = 0.55 * relevance + 0.25 * retrievability + 0.20 * memory.importance;
-  if (freshnessWeight === 0) return base;
-  return base + freshnessWeight * computeFreshness(memory, now);
+  // Additive composition: freshness term (REQ-ENG-156.x) + conflict term (REQ-ENG-157.x).
+  // weight 0 with no conflict => bit-identical legacy base; no conflict => identical to
+  // the post-#182 formula; conflict adds boost/penalty on top of both.
+  let score = base;
+  if (freshnessWeight !== 0) score += freshnessWeight * computeFreshness(memory, now);
+  if (conflict) {
+    if (conflict.wins > 0 && conflict.losses === 0) score += CONFLICT_WIN_BOOST;
+    else if (conflict.losses > 0 && conflict.wins === 0) score -= CONFLICT_LOSS_PENALTY;
+  }
+  return score;
 }
 
 /**

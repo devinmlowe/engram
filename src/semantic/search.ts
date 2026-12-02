@@ -288,8 +288,18 @@ export async function searchSemantic(
   }
 
   // 6. Apply decay-aware re-scoring
+  const conflictStatus = loadConflictStatus(
+    db,
+    memoriesWithScores.map((m) => m.memory.id),
+  );
   const scoredResults = memoriesWithScores.map(({ memory, rrfScore }) => {
-    const compositeScore = computeRetrievalScore(rrfScore, memory, undefined, freshnessWeight);
+    const compositeScore = computeRetrievalScore(
+      rrfScore,
+      memory,
+      undefined,
+      freshnessWeight,
+      conflictStatus.get(memory.id),
+    );
     return { memory, score: compositeScore };
   });
 
@@ -341,4 +351,54 @@ export async function searchSemantic(
     }));
 
   return results;
+}
+
+
+/**
+ * Load conflict status (survivor/loser counts) for candidate memory ids.
+ * `memory_id` is the survivor, `conflicting_memory_id` the loser.
+ * Any failure returns an empty map so scoring degrades to the plain score.
+ */
+export function loadConflictStatus(
+  db: Database.Database,
+  ids: string[],
+): Map<string, { wins: number; losses: number; latestResolvedAt: number }> {
+  const out = new Map<string, { wins: number; losses: number; latestResolvedAt: number }>();
+  try {
+    const entry = (id: string) => {
+      let e = out.get(id);
+      if (!e) {
+        e = { wins: 0, losses: 0, latestResolvedAt: 0 };
+        out.set(id, e);
+      }
+      return e;
+    };
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const ph = chunk.map(() => "?").join(",");
+      const wins = db
+        .prepare(
+          `SELECT memory_id AS id, COUNT(*) AS n, COALESCE(MAX(resolved_at), 0) AS t FROM conflicts WHERE memory_id IN (${ph}) GROUP BY memory_id`,
+        )
+        .all(...chunk) as Array<{ id: string; n: number; t: number }>;
+      for (const r of wins) {
+        const e = entry(r.id);
+        e.wins += r.n;
+        e.latestResolvedAt = Math.max(e.latestResolvedAt, r.t);
+      }
+      const losses = db
+        .prepare(
+          `SELECT conflicting_memory_id AS id, COUNT(*) AS n, COALESCE(MAX(resolved_at), 0) AS t FROM conflicts WHERE conflicting_memory_id IN (${ph}) GROUP BY conflicting_memory_id`,
+        )
+        .all(...chunk) as Array<{ id: string; n: number; t: number }>;
+      for (const r of losses) {
+        const e = entry(r.id);
+        e.losses += r.n;
+        e.latestResolvedAt = Math.max(e.latestResolvedAt, r.t);
+      }
+    }
+    return out;
+  } catch {
+    return new Map();
+  }
 }
